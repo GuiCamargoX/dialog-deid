@@ -1,0 +1,20 @@
+-r requirements.txt
+datasets[audio]>=3.5,<4
+soundfile>=0.12
+librosa>=0.10
+python-dotenv>=1
+pandas>=2
+tqdm
+pydantic>=2
+whisperx==3.3.1
+numpy<2
+huggingface-hub>=0.30,<1
+transformers>=4.48,<5
+pyannote.core<6
+pyannote.metrics<4
+pyannote.database<6
+pyannote.pipeline<4
+setuptools<81
+pyannote.audio>=3.3,<4
+torch==2.5.1
+torchaudio==2.5.1

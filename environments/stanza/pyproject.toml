@@ -1,0 +1,19 @@
+[project]
+name = "dialog-stanza"
+version = "1.0.0"
+requires-python = "==3.11.*"
+dependencies = [
+    "pydantic>=2,<3", "pyyaml>=6",
+    "stanza==1.10.1", "torch==2.5.1", "numpy==1.26.4",
+]
+
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

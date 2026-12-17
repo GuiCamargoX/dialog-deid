@@ -1,0 +1,6 @@
+name: default
+stages:
+  - processor: faster-whisper
+  - processor: pyannote
+  - processor: presidio
+  - processor: stanza

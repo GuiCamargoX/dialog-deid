@@ -1,0 +1,3 @@
+name: transcription
+stages:
+  - processor: faster-whisper

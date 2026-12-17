@@ -1,0 +1,21 @@
+name: offline
+execution:
+  mode: isolated
+  workers: 1
+  offline: true
+  threads: 4
+  timeout_seconds: 3600
+stages:
+  - processor: faster-whisper
+    model: data/ami-example/large-v3
+    device: cpu
+    compute_type: int8
+  - processor: pyannote
+    model: data/ami-example/pyannote/config.yaml
+    device: cpu
+    speakers: 2
+    batch_size: 2
+  - processor: presidio
+    required: true
+  - processor: stanza
+    model: data/ami-example/stanza
