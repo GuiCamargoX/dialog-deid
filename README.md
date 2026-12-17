@@ -5,7 +5,7 @@
 [![Interspeech 2026](https://img.shields.io/badge/Interspeech-2026-005a9c.svg)](https://www.isca-archive.org/interspeech_2026/oliveira26_interspeech.html)
 [![DOI: 10.21437/Interspeech.2026-1489](https://img.shields.io/badge/DOI-10.21437%2FInterspeech.2026--1489-blue.svg)](https://doi.org/10.21437/Interspeech.2026-1489)
 
-**DIALOG-DeID** turns recorded conversations into speaker-labeled, redacted transcripts. Use it for interviews, meetings, lessons or support calls. Its modular processors support automatic speech recognition (ASR), speaker diarization, optional role mapping, PII redaction and per-speaker linguistic feature extraction.
+**DIALOG-DeID** turns recorded conversations into speaker-labeled, redacted transcripts. Use it for interviews, meetings, lessons or support calls. Its modular processors support automatic speech recognition (ASR), speaker diarization, PII redaction, role mapping and per-speaker linguistic feature extraction.
 
 **New here?** [Redact a sentence](examples/README.md#try-redaction-only) or run the [recommended isolated pipeline](examples/README.md#isolated-pipeline) on a 45-second public meeting clip. Both run on CPU.
 
@@ -23,75 +23,57 @@
 
 ---
 
-## Execution modes
-
-**Choose isolated execution for a complete offline pipeline.** Run
-[`06_isolated.py`](examples/06_isolated.py) from one Python environment.
-`Pipeline` automatically starts each stage with its own Python interpreter.
-You never need to activate the backend environments yourself.
-
-**Choose direct execution to work with individual processors** in a notebook,
-debug a stage, or reuse loaded models across recordings. In
-[`05_full_pipeline.py`](examples/05_full_pipeline.py), all four processors run
-in the same Python process. Running this script does **not** switch environments.
-
-```mermaid
-flowchart LR
-    A["06 · Pipeline API"] --> B["Executor: one worker per stage"]
-    B --> C["Shared processor implementations"]
-    D["05 · Direct Python calls"] --> C
-    C --> E["Transcript and per-speaker features"]
-```
-
-| Decision | Isolated · 06 | Direct · 05 |
-|---|---|---|
-| Dependencies | Each backend has its own [`uv.lock`](environments/); upgrade independently | All libraries must work together in one environment |
-| Repeated recordings | Starts workers and reloads models for each recording | Loads models once and reuses them across the batch |
-| Memory and disk | Worker memory is released on exit; separate installs can use more disk | Models may stay in memory together; packages can be shared |
-| Network | Workers run without network access; requires Linux x86-64 and `unshare` permissions | The caller manages network access |
-| Privacy checks | `Pipeline` requires successful redaction before role mapping or Stanza | Your code controls stage order and what gets saved |
-| Example output | Prints counts; the API returns results in memory | Saves redacted text and feature JSON files |
-
-The [offline recipe](pipelines/offline.yaml) starts four workers per recording:
-Faster-Whisper, pyannote, Presidio and Stanza. For 100 recordings, that means
-400 worker starts. If model loading dominates runtime and the dependencies
-fit together, the direct example can be faster. Both modes share the host GPU
-driver when configured for CUDA.
-
 ## 2. Pipeline Overview
 
 ```mermaid
 flowchart TD
-    A[Audio] --> B["ASR: Faster-Whisper / CTranslate2"]
-    A --> C["Speaker diarization: pyannote"]
-    B -->|Timed transcript| C
-    C -->|Speaker labels| E["PII detection: Presidio"]
-    E --> F[Redaction]
-    F -->|Redacted transcript| G["Linguistic features: Stanza"]
-    F -. Optional .-> D[Role mapping]
-    D -->|Redacted text with roles| G
-    G --> H[Per-speaker features]
-    F -. Redacted transcript .-> I[Your downstream analysis]
+    A[Audio Input] --> B[ASR]
+    A --> C[Speaker Diarization]
+    B -->|Timed Transcript| C
+    C --> E[PII Detection & Redaction]
+    E --> D[Role Mapping]
+    D --> F
+    E --> F[Linguistic Feature Extraction]
+    F --> J[Per-Speaker Features]
+
+    B -.-> G[Evaluation: WER]
+    C -.-> H[Evaluation: DER]
+    D -.-> K[Evaluation: Accuracy]
+    E -.-> I[Evaluation: PII F1]
+
+    subgraph ASR Models
+        B0[Faster-Whisper]
+        B1[WhisperX]
+        B2[Google Chirp]
+        B3[Azure Speech]
+        B4[AWS Transcribe]
+        B5[Wav2Vec2]
+    end
+
+    subgraph Diarization Models
+        C1[PyAnnote]
+        C2[NeMo]
+    end
+
+    subgraph De-ID Sources
+        E1[Gemini LLM]
+        E2[Presidio]
+        E3[AWS Comprehend]
+        E4[Azure Foundry]
+    end
 ```
 
-The solid path follows both full-pipeline examples. Diarization uses
-both the recording and the timed transcript. Keep the speaker IDs for meeting
-analysis, or [add role mapping after redaction](examples/README.md#choosing-backends)
-to group speech by role.
-If you already have a redacted transcript with speaker labels,
-pass it directly to `StanzaFeatureExtractor.extract()`.
-
-### File-based CLI workflow
+### Stage Details
 
 The individual CLI commands below can save intermediate files and assign
 roles before redaction. The isolated pipeline passes JSON through memory
-instead and performs optional role mapping only on redacted text.
+instead and performs role mapping only on redacted text.
 
 | Stage | Description | Output |
 |-------|-------------|--------|
 | **ASR** | Transcribe audio into timed segments, optionally with word timestamps | `data/transcript_whisperx/` or `data/transcript_faster_whisper/` |
-| **Diarization** | Segment speakers from audio | `data/diar_whisperx/` |
-| **Role Mapping** | Optionally assign dialogue roles to speakers | `data/role_mapped/` |
+| **Diarization** | Use audio to assign speaker labels to timed transcript segments | `data/diar_whisperx/` |
+| **Role Mapping** | Assign dialogue roles to speakers | `data/role_mapped/` |
 | **PII Detection** | Multi-source entity extraction | `data/pii_annotations/` |
 | **PII Redaction** | Apply redaction to transcripts | `data/pii_redacted/` |
 | **Linguistic Features** | Analyze redacted segments with Stanza and group results by speaker | `data/ami-example/output/<meeting>.features.json` |
@@ -427,7 +409,7 @@ data/
 │   └── <session_id>/
 │       └── *.json
 │
-├── role_mapped/                         # [role-map] Optional role-labeled transcripts
+├── role_mapped/                         # [role-map] Role-labeled transcripts
 │   └── <session_id>/
 │       └── *.json
 │
